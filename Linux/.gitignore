@@ -1,0 +1,6 @@
+# makepkg by-products (its $srcdir is this dir's src/)
+*.pkg.tar.zst
+/pkg/
+src/echo-egui.desktop
+src/echo-egui.svg
+src/app/

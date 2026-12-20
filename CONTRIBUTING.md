@@ -91,7 +91,7 @@ ECHO (this repo)
 ├── src/client/     # React 19 shell + Stage (three.js, imperative)
 ├── src/shared/     # Types, OKLab, YouTube types
 ├── Android/        # Kotlin, Compose, Media3 (full app)
-├── Linux/          # Rust, GTK 4, GStreamer (baseline)
+├── Linux/          # Rust, eframe/egui, GStreamer (full player; Arch PKGBUILD)
 ├── Windows/        # C#, Avalonia 12, .NET 10 (baseline)
 ├── macOS/ iOS/     # Swift, SwiftUI, AVPlayer (baselines)
 ├── stems/          # Python + ONNX (karaoke stem separation)

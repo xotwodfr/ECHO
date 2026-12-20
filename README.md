@@ -64,14 +64,15 @@ the Subsonic proxy, signed stream URLs):
 | Folder | Platform | Built with | Build |
 |---|---|---|---|
 | `Android/` | Android | Kotlin, Compose, Media3 | `./gradlew assembleRelease` ([docs/ANDROID_CLIENT.md](docs/ANDROID_CLIENT.md)) |
-| `Linux/` | Linux | Rust, GTK 4, GStreamer, libsecret | `cargo run --release` |
+| `Linux/` | Linux | Rust, eframe/egui, GStreamer, libsecret | Arch package: `makepkg -si` in `Linux/` (or `cargo run --release`) |
 | `Windows/` | Windows 10/11 | C#, Avalonia on .NET 10 | `dotnet run` |
 | `macOS/` | macOS 14+ | Swift, SwiftUI, AVPlayer | `xcodegen && open ECHO.xcodeproj` |
 | `iOS/` | iPhone, iPad (iOS 17+) | Swift, SwiftUI, AVPlayer | `xcodegen && open ECHO.xcodeproj` |
 
 macOS and iOS share their code in `Apple/Shared`. Android is the full app (Stage, lyrics, mixes);
-the other four are baselines (sign in, albums, an album's songs, a player that goes on through
-the album), each folder's README says what each has and has been checked with.
+Linux is a full Navidrome player (browse, search, playlists, the queue that follows you, synced
+lyrics, MPRIS); Windows, macOS and iOS are baselines (sign in, albums, an album's songs, a player
+that goes on through the album), each folder's README says what each has and has been checked with.
 
 ## Develop
 

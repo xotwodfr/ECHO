@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ECHO
+GenericName=Music Player
+Comment=ECHO: a self-hosted music player for Navidrome
+Exec=echo-egui
+Icon=echo-egui
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;navidrome;subsonic;streaming;lyrics;
+StartupWMClass=ECHO
+DBusActivatable=false

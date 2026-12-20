@@ -293,7 +293,7 @@ through the album; sign out ending the device's session on the server.
 | ID | Criterion | Method | MS |
 |---|---|---|---|
 | NAT-01 | Android (`Android/`): the full app (`docs/ANDROID_CLIENT.md`) | U + M | 2026-10-29 |
-| NAT-02 | Linux (`Linux/`, GTK 4): the baseline, the token in the Secret Service | M (GTK's Broadway backend against a test server: sign in, albums, a song in real time, pause, the album going on, sign out revoking the device) | 2026-11-04 |
+| NAT-02 | Linux (`Linux/`, eframe/egui; was GTK 4 until 2026-12-20): a full Navidrome player, the token in the Secret Service | M (Xvfb in Docker against a test server + mock Navidrome: sign in with TOTP, albums with covers, an album playing in real time, pause via MPRIS, queue restored with its position, queue saves landing; the API calls also probe-tested end to end) | 2026-12-20 |
 | NAT-03 | Windows (`Windows/`, WPF): the baseline, the token in DPAPI | I (builds without warnings) + M (`Api.cs` against a test server) | open: the window on Windows |
 | NAT-04 | macOS (`macOS/`, SwiftUI): the app (APL-01 to APL-11 in §10g), the token in the Keychain | S + D on GitHub's macOS 26 runner (§10g): builds, 470 Swift tests, screenshots, apple run 68 | open: a real Mac, signed; the media keys, real audio |
 | NAT-05 | iOS (`iOS/`, SwiftUI): the app (APL-01 to APL-11 in §10g), the token in the Keychain (this device only), playing on with the screen off | S + D in the iOS 26 simulator on the same runner, plus the unsigned device build (APL-12) | open: a real iPhone: sign-in against the server, audio, the camera, haptics, the lock screen, the widget |
