@@ -8,6 +8,7 @@ export interface Config {
   port: number;
   logLevel: LogLevel;
   publicOrigin: string | null;
+  corsOrigin: string[]; // origins allowed for cross-origin cookie auth (Tauri, etc.)
   dataDir: string; // database and caches (/data in the container)
   masterKeyFile: string; // the Docker secret (SETTINGS_AND_SECURITY.md §3.2)
   trustedProxy: string[]; // addresses or IPv4 CIDRs whose X-Forwarded-* are honoured (§5.1)
@@ -44,6 +45,10 @@ export function loadConfig(env: Env = process.env): Config {
     port,
     logLevel: logLevel as LogLevel,
     publicOrigin: parseOrigin(env.ECHO_PUBLIC_ORIGIN),
+    corsOrigin: (env.ECHO_CORS_ORIGIN ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
     dataDir: env.ECHO_DATA_DIR || './data',
     masterKeyFile: env.ECHO_MASTER_KEY_FILE || '/run/secrets/echo_master_key',
     trustedProxy: (env.ECHO_TRUSTED_PROXY ?? '')

@@ -516,6 +516,12 @@ export const strings = {
     inviteNameHint: 'Ignored if your invite already names you.',
     createAccount: 'Create account',
     mustEnrol: 'This server requires two-factor sign-in. Turn it on to continue.',
+    serverHint:
+      'The address of the ECHO server to sign in to, e.g. http://127.0.0.1:8080. It is kept on this device only.',
+    serverUrl: 'ECHO server address',
+    serverConnected: 'Connected to the ECHO server.',
+    test: 'Test connection',
+    saveServer: 'Save',
     errors: {
       wrong_password: 'That password is not right.',
       bad_code: 'That code did not work. Try the current one.',

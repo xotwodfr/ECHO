@@ -12,6 +12,8 @@ import {
   setupStart,
   totp,
 } from '../session.ts';
+import { prefsStore } from '../prefs.ts';
+import { serverUrl } from '../prefs.ts';
 import { strings } from '../strings.ts';
 import { Button, Field } from '../ui/controls.tsx';
 import { Sheet } from '../ui/overlays.tsx';
@@ -230,7 +232,72 @@ interface Connection {
 /** Settings → Account: who is signed in, and the user's own Navidrome (§6.1). */
 export function AccountSection() {
   const session = useStore(sessionStore);
-  if (session.status !== 'signedIn') return <p className="empty">{strings.settings.empty}</p>;
+  // Not signed in yet: the server address is the only thing to set (the ECHO server, not Navidrome).
+  if (session.status !== 'signedIn') {
+    const [url, setUrl] = useState(serverUrl());
+    const [status, setStatus] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+
+    async function testConnection() {
+      setBusy(true);
+      setError(null);
+      setStatus(null);
+      try {
+        await api<{ status: string }>('/health', { method: 'GET' }).catch(() => {
+          throw new Error('no answer');
+        });
+        setStatus('connected');
+      } catch {
+        setError('Could not reach the ECHO server at that address.');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function saveServer() {
+      setBusy(true);
+      setError(null);
+      try {
+        localStorage.setItem('echo.serverUrl', url);
+        prefsStore.setState({ serverUrl: url });
+      } catch {
+        setError("Couldn't save the server address.");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    return (
+      <div className="account-server">
+        <h1 tabIndex={-1}>{strings.auth.signIn}</h1>
+        <p>{strings.account.serverHint}</p>
+        <Field
+          label={strings.account.serverUrl}
+          type="url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value.trim())}
+          placeholder="http://127.0.0.1:8080"
+          required
+          error={error ?? undefined}
+        />
+        <div className="actions">
+          <Button variant="secondary" onClick={testConnection} disabled={busy}>
+            {strings.account.test}
+          </Button>
+          <Button variant="primary" onClick={saveServer} disabled={busy}>
+            {strings.account.saveServer}
+          </Button>
+        </div>
+        {status && <p role="status">{strings.account.serverConnected}</p>}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
   return (
     <>
       <p>{s.signedInAs(session.username, session.role)}</p>

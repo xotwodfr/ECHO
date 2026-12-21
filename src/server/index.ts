@@ -488,7 +488,11 @@ if (import.meta.main) {
     devFixtures: config.devFixtures,
     log,
     ...(process.env.ECHO_CSP_REPORT_FILE && { cspReportFile: process.env.ECHO_CSP_REPORT_FILE }),
-    http: { publicOrigin: config.publicOrigin, trustedProxy: config.trustedProxy },
+    http: {
+      publicOrigin: config.publicOrigin,
+      corsOrigin: config.corsOrigin,
+      trustedProxy: config.trustedProxy,
+    },
   });
   const server = serve({ fetch: app.fetch, port: config.port }, (info) =>
     log('info', 'listening', { port: info.port, publicOrigin: config.publicOrigin }),

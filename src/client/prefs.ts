@@ -2,15 +2,31 @@ import { createStore } from 'zustand/vanilla';
 import type { DarkMode, ThemeId } from '../shared/themes.ts';
 import { api } from './api.ts';
 import type { EqPreset } from './playback/eq.ts';
+import { isTauri } from './tauri.ts';
 
-// The user's preferences (SETTINGS_AND_SECURITY.md §7.1). Most follow the user across devices and
-// live on the server (`/me/settings`); `visuals.quality`, `backdrop` and `performance`, `playback.quality`, the volume, crossfade, equalizer and karaoke differ per device
-// (a gaming PC and a laptop) and live in this browser's localStorage. Defaults apply until the
-// server answers, and without a server at all (the fixture shell). The appearance follows the user
-// too, and this browser keeps a copy, so the page opens in its theme before the server answers
-// (and keeps it without a server).
+const DEFAULT_SERVER = 'http://127.0.0.1:8080';
+
+// The ECHO server's base URL (scheme://host[:port], no path). Per device, never synced to the
+// server. Read from localStorage at start; under Tauri this is what api() calls.
+function readServerUrl(): string {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const v = localStorage.getItem('echo.serverUrl');
+      if (v) return v.replace(/\/+$/, '');
+    } catch {} // private windows / blocked storage: the default stands
+  }
+  return DEFAULT_SERVER;
+}
+
+// The server's preferences for the signed-in user live on the server (`/me/settings`); per-device
+// keys (playback.quality, the volume, crossfade, equalizer, karaoke and serverUrl) live in this
+// device's localStorage. Defaults apply until the server answers, and without a server at all
+// (the fixture shell). The appearance follows the user too, and this browser keeps a copy, so the
+// page opens in its theme before the server answers (and keeps it without a server).
 
 export interface Prefs {
+  /** The ECHO server's base URL (scheme://host[:port], no path). Per device, never synced. */
+  serverUrl: string;
   playback: {
     /** Settings → Playback → Crossfade, 0 (off) to 12 s; per device (its own speakers). */
     crossfadeSec: number;
@@ -56,6 +72,7 @@ export interface Prefs {
 }
 
 export const DEFAULT_PREFS: Prefs = {
+  serverUrl: DEFAULT_SERVER,
   playback: {
     crossfadeSec: 0,
     replayGain: 'auto',
@@ -136,16 +153,19 @@ function readDevice(from = DEVICE): Partial<Prefs> {
   return out as Partial<Prefs>;
 }
 
-const merge = (base: Prefs, patch: Partial<Record<Section, object>>): Prefs => ({
-  playback: { ...base.playback, ...patch.playback },
-  lyrics: { ...base.lyrics, ...patch.lyrics },
-  visuals: { ...base.visuals, ...patch.visuals },
-  appearance: { ...base.appearance, ...patch.appearance },
+const merge = (base: Prefs, patch: Partial<Prefs>): Prefs => ({
+  ...base,
+  ...patch,
+  playback: { ...base.playback, ...(patch.playback ?? {}) },
+  lyrics: { ...base.lyrics, ...(patch.lyrics ?? {}) },
+  visuals: { ...base.visuals, ...(patch.visuals ?? {}) },
+  appearance: { ...base.appearance, ...(patch.appearance ?? {}) },
 });
 
 /** `synced`: the server answered, and keeps what changes from now on. */
 export const prefsStore = createStore<Prefs & { loaded: boolean; synced: boolean }>()(() => ({
   ...merge(merge(DEFAULT_PREFS, readDevice(COPIED)), readDevice()),
+  serverUrl: readServerUrl(),
   loaded: false,
   synced: false,
 }));
@@ -160,10 +180,14 @@ const keepCopy = (section: Section, key: string, value: unknown) => {
 export async function loadPrefs() {
   const server = await api<Partial<Prefs>>('/me/settings').catch(() => null);
   if (server) {
-    const { version: _v, ...sections } = server as Partial<Prefs> & { version?: number };
+    const { version: _v, serverUrl: _s, ...sections } = server as Partial<Prefs> & {
+      version?: number;
+      serverUrl?: string;
+    };
     // Device keys win: the server never has them.
     prefsStore.setState({
       ...merge(merge(prefsStore.getState(), sections), readDevice()),
+      serverUrl: readServerUrl(),
       loaded: true,
       synced: true,
     });
@@ -179,7 +203,7 @@ export async function setPref<S extends Section, K extends keyof Prefs[S]>(
   value: Prefs[S][K],
 ) {
   const before = prefsStore.getState()[section];
-  prefsStore.setState({ [section]: { ...before, [key]: value } } as Partial<Prefs>);
+  prefsStore.setState({ [section]: { ...(before as object), [key]: value } } as Partial<Prefs>);
   if (isDevice(section, key as string)) {
     keepCopy(section, key as string, value);
     return;
@@ -197,4 +221,9 @@ export async function setPref<S extends Section, K extends keyof Prefs[S]>(
     if (copied) keepCopy(section, key as string, before[key]);
     throw err;
   }
+}
+
+/** The server URL the API calls go to (api.ts). */
+export function serverUrl(): string {
+  return prefsStore.getState().serverUrl;
 }

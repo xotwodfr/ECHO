@@ -70,7 +70,7 @@ export function testDeps(over: Partial<AppDeps> = {}) {
       catalogue: fakeYoutube,
       resolver: fakeYoutube().resolver,
     },
-    http: { publicOrigin: null, trustedProxy: [] },
+    http: { publicOrigin: null, corsOrigin: [], trustedProxy: [] },
     devFixtures: true,
     socketAddress: () => '203.0.113.7',
     ...over,

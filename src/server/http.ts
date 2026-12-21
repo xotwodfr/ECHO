@@ -8,6 +8,7 @@ import { DEVICE_BEARER } from './auth/sessions.ts';
 
 export interface HttpConfig {
   publicOrigin: string | null;
+  corsOrigin: string[]; // origins allowed for cross-origin cookie auth (Tauri, etc.)
   /** IPv4 CIDRs or exact addresses whose X-Forwarded-* headers are honoured (Caddy). */
   trustedProxy: string[];
 }
@@ -70,11 +71,27 @@ export function hardening(
   socketAddress: (c: Context) => string,
 ): MiddlewareHandler<{ Variables: Vars }> {
   const origin = cfg.publicOrigin ? new URL(cfg.publicOrigin) : null;
+  const corsOrigins = new Set(cfg.corsOrigin);
   return async (c, next) => {
     // Headers first, so refusals carry them too.
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) c.header(k, v);
     if (origin?.protocol === 'https:')
       c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    // CORS: allow listed origins to send credentials (Tauri desktop app, etc.).
+    const reqOrigin = c.req.header('origin');
+    const isCorsOrigin = reqOrigin != null && corsOrigins.has(reqOrigin);
+    if (isCorsOrigin) {
+      c.header('Access-Control-Allow-Origin', reqOrigin);
+      c.header('Access-Control-Allow-Credentials', 'true');
+    }
+    // OPTIONS preflight: answer at once, no further checks.
+    if (c.req.method === 'OPTIONS') {
+      if (isCorsOrigin) {
+        c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+        c.header('Access-Control-Allow-Headers', 'content-type, authorization');
+      }
+      return c.body(null, 204);
+    }
     const socket = socketAddress(c);
     const viaProxy = isTrusted(socket, cfg.trustedProxy);
     // The client is the last hop Caddy appended; anyone else's forwarded headers are ignored.
@@ -100,13 +117,14 @@ export function hardening(
       NATIVE_LOGIN.includes(c.req.path) && !c.req.header('cookie') && !c.req.header('origin');
     // The browser sends CSP reports itself; they change nothing but a log line.
     const cspReport = c.req.path === '/api/v1/csp-report';
+    // A CORS-listed origin (Tauri) is exempt from the same-origin check: it sends credentials
+    // explicitly and the server answers with Access-Control-Allow-Credentials.
     if (
       !SAFE.has(c.req.method) &&
-      // A device token (no cookie is used with one). Anything else, even `Bearer echo_dt_` with
-      // nothing or a dot after it, is ignored by auth, which then reads the cookie: no exemption.
       !DEVICE_BEARER.test(c.req.header('authorization') ?? '') &&
       !nativeDeviceLogin &&
-      !cspReport
+      !cspReport &&
+      !isCorsOrigin
     ) {
       const want = origin ? origin.origin : `${proto}://${host}`;
       if (c.req.header('origin') !== want) return c.json({ error: 'bad_origin' }, 403);

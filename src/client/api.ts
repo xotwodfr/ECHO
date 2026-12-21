@@ -1,11 +1,33 @@
 import { reportDown } from './connection.ts';
 import { sessionExpired, sessionStore } from './session.ts';
+import { isTauri } from './tauri.ts';
 
 const signedIn = () => sessionStore.getState().status === 'signedIn';
 
-// The ECHO server's API (TECHNICAL_ARCHITECTURE.md §6.2): same-origin JSON with the session cookie.
-// No answer at all marks the server unreachable, and a proxy reporting Navidrome unreachable marks
-// that (connection.ts); both then retry with backoff.
+// The ECHO server's API. In a browser the page is same-origin with the server
+// (TECHNICAL_ARCHITECTURE.md §6.2): `fetch('/api/v1…')` with `credentials: 'same-origin'` and the
+// session cookie. Under Tauri the webview is a different origin, so the API base URL comes from a
+// per-device setting (`serverUrl`, default `http://127.0.0.1:8080`, stored in localStorage) and
+// requests use `credentials: 'include'` so the session cookie travels to the Node.js server and
+// back. `ECHO_CORS_ORIGIN` on the server must list the Tauri origin for cookie-authenticated
+// unsafe methods to pass the CSRF check (http.ts §5.3).
+
+const DEFAULT_SERVER = 'http://127.0.0.1:8080';
+
+function serverUrl(): string {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const v = localStorage.getItem('echo.serverUrl');
+      if (v) return v.replace(/\/+$/, '');
+    } catch {} // private windows / blocked storage: the default stands
+  }
+  return DEFAULT_SERVER;
+}
+
+/** The origin the API calls go to: the page's own origin in a browser, the configured server under Tauri. */
+export function apiBase(): string {
+  return isTauri() ? serverUrl() : '';
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -34,9 +56,9 @@ export async function api<T>(
 ): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api/v1${path}`, {
+    res = await fetch(`${apiBase()}/api/v1${path}`, {
       method: init.method ?? 'GET',
-      credentials: 'same-origin',
+      credentials: isTauri() ? 'include' : 'same-origin',
       headers: init.body === undefined ? undefined : { 'content-type': 'application/json' },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       // Outlives the page (a save on `pagehide`); such a body may be at most 64 KB.
