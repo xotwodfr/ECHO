@@ -8,15 +8,21 @@ import { DEVICE_BEARER } from './auth/sessions.ts';
 
 export interface HttpConfig {
   publicOrigin: string | null;
+  corsOrigin: string[]; // origins allowed for cross-origin cookie auth (Tauri, etc.)
   /** IPv4 CIDRs or exact addresses whose X-Forwarded-* headers are honoured (Caddy). */
   trustedProxy: string[];
 }
 
 export type Vars = { ip: string };
 
-/** §5.6: request bodies ≤ 64 KB (no uploads); applied with hono/body-limit in index.ts. */
+/**
+ * §5.6: request bodies ≤ 64 KB (hono/body-limit in index.ts). The one upload, an admin's
+ * motion-cover video, reads its own up to its own limit (motion.ts).
+ */
 export const BODY_LIMIT = 64 * 1024;
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** Sign-ins a native app makes with nothing ambient: the device token, and a guest code. */
+const NATIVE_LOGIN = ['/api/v1/auth/device', '/api/v1/guests/peek', '/api/v1/guests/redeem'];
 
 export const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': [
@@ -65,11 +71,27 @@ export function hardening(
   socketAddress: (c: Context) => string,
 ): MiddlewareHandler<{ Variables: Vars }> {
   const origin = cfg.publicOrigin ? new URL(cfg.publicOrigin) : null;
+  const corsOrigins = new Set(cfg.corsOrigin);
   return async (c, next) => {
     // Headers first, so refusals carry them too.
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) c.header(k, v);
     if (origin?.protocol === 'https:')
       c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    // CORS: allow listed origins to send credentials (Tauri desktop app, etc.).
+    const reqOrigin = c.req.header('origin');
+    const isCorsOrigin = reqOrigin != null && corsOrigins.has(reqOrigin);
+    if (isCorsOrigin) {
+      c.header('Access-Control-Allow-Origin', reqOrigin);
+      c.header('Access-Control-Allow-Credentials', 'true');
+    }
+    // OPTIONS preflight: answer at once, no further checks.
+    if (c.req.method === 'OPTIONS') {
+      if (isCorsOrigin) {
+        c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+        c.header('Access-Control-Allow-Headers', 'content-type, authorization');
+      }
+      return c.body(null, 204);
+    }
     const socket = socketAddress(c);
     const viaProxy = isTrusted(socket, cfg.trustedProxy);
     // The client is the last hop Caddy appended; anyone else's forwarded headers are ignored.
@@ -90,17 +112,19 @@ export function hardening(
     // CSRF (§5.3): cookie-authenticated unsafe methods must come from our own origin. Bearer
     // tokens are not sent ambiently, so they are exempt; so is a native client asking for its
     // device token without any cookie and without an Origin (nothing ambient to ride on, API-02).
+    // The same goes for a guest code looked up or redeemed from the app (guests.ts).
     const nativeDeviceLogin =
-      c.req.path === '/api/v1/auth/device' && !c.req.header('cookie') && !c.req.header('origin');
+      NATIVE_LOGIN.includes(c.req.path) && !c.req.header('cookie') && !c.req.header('origin');
     // The browser sends CSP reports itself; they change nothing but a log line.
     const cspReport = c.req.path === '/api/v1/csp-report';
+    // A CORS-listed origin (Tauri) is exempt from the same-origin check: it sends credentials
+    // explicitly and the server answers with Access-Control-Allow-Credentials.
     if (
       !SAFE.has(c.req.method) &&
-      // A device token (no cookie is used with one). Anything else, even `Bearer echo_dt_` with
-      // nothing or a dot after it, is ignored by auth, which then reads the cookie: no exemption.
       !DEVICE_BEARER.test(c.req.header('authorization') ?? '') &&
       !nativeDeviceLogin &&
-      !cspReport
+      !cspReport &&
+      !isCorsOrigin
     ) {
       const want = origin ? origin.origin : `${proto}://${host}`;
       if (c.req.header('origin') !== want) return c.json({ error: 'bad_origin' }, 403);

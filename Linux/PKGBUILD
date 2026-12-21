@@ -1,0 +1,36 @@
+# Maintainer: folkes
+# Build in this tree:  makepkg -si     (run in Linux/, the app's home)
+# For the AUR, point source at the git remote below and cd into ECHO/Linux in build().
+
+pkgname=echo-linux
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="ECHO for Linux: Tauri webview client for an ECHO (Navidrome) server"
+arch=('x86_64')
+url="https://github.com/xotwodfr/ECHO"
+license=('AGPL-3.0-only')
+depends=('webkit2gtk-4.1' 'gtk3' 'libnotify' 'libappindicator-gtk3')
+makedepends=('cargo' 'rust' 'npm' 'pnpm' 'nodejs' 'gcc' 'make')
+source=("echo-linux.desktop" "echo-linux.svg")
+sha256sums=('SKIP' 'SKIP')
+
+build() {
+  # The frontend (React/Vite) and the Rust backend live in the same tree.
+  # Build the frontend first, then the Tauri binary.
+  cd "$startdir/.."
+  export PNPM_HOME="$HOME/.local/share/pnpm"
+  export PATH="$PNPM_HOME:$PATH"
+  corepack enable 2>/dev/null || true
+  pnpm install --frozen-lockfile
+  pnpm build
+  cd "$startdir/../src-tauri"
+  unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
+  cargo build --release --locked
+}
+
+package() {
+  install -Dm755 "$startdir/../src-tauri/target/release/echo" "$pkgdir/usr/bin/echo-linux"
+  install -Dm644 "$startdir/echo-linux.desktop" "$pkgdir/usr/share/applications/echo-linux.desktop"
+  install -Dm644 "$startdir/echo-linux.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/echo-linux.svg"
+  install -Dm644 "$startdir/../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

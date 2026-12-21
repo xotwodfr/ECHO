@@ -13,7 +13,7 @@ function probe(
   const app = new Hono<{ Variables: Vars }>();
   app.use(
     '*',
-    hardening({ publicOrigin, trustedProxy }, () => socket),
+    hardening({ publicOrigin, corsOrigin: [], trustedProxy }, () => socket),
   );
   app.all('*', (c) => c.json({ ip: c.var.ip }));
   return app;

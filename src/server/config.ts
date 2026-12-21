@@ -8,6 +8,7 @@ export interface Config {
   port: number;
   logLevel: LogLevel;
   publicOrigin: string | null;
+  corsOrigin: string[]; // origins allowed for cross-origin cookie auth (Tauri, etc.)
   dataDir: string; // database and caches (/data in the container)
   masterKeyFile: string; // the Docker secret (SETTINGS_AND_SECURITY.md §3.2)
   trustedProxy: string[]; // addresses or IPv4 CIDRs whose X-Forwarded-* are honoured (§5.1)
@@ -18,6 +19,11 @@ export interface Config {
   neteaseUrl: string; // S5
   listenbrainzUrl: string; // Spotify-id matching for Spicy Lyrics (§4.3)
   musicbrainzUrl: string;
+  stemsUrl: string | null; // Karaoke mode's stem service (stems/, docs/KARAOKE.md); off when unset
+  stemsLibrary: boolean; // the whole library, not only songs asked for
+  stemsMaxMinutes: number;
+  motionUrl: string | null; // animated lock-screen covers' service (motion/, docs/MOTION.md); off when unset
+  motionCacheMb: number; // what generated covers may take on its disk
   ytdlp: string; // the pinned yt-dlp binary in the image; copied to <dataDir>/bin to update itself
 }
 
@@ -39,6 +45,10 @@ export function loadConfig(env: Env = process.env): Config {
     port,
     logLevel: logLevel as LogLevel,
     publicOrigin: parseOrigin(env.ECHO_PUBLIC_ORIGIN),
+    corsOrigin: (env.ECHO_CORS_ORIGIN ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
     dataDir: env.ECHO_DATA_DIR || './data',
     masterKeyFile: env.ECHO_MASTER_KEY_FILE || '/run/secrets/echo_master_key',
     trustedProxy: (env.ECHO_TRUSTED_PROXY ?? '')
@@ -55,6 +65,12 @@ export function loadConfig(env: Env = process.env): Config {
     ),
     musicbrainzUrl: (env.ECHO_MUSICBRAINZ_URL || 'https://musicbrainz.org').replace(/\/+$/, ''),
     spicyUrl: (env.ECHO_SPICY_URL || 'https://api.spicylyrics.org').replace(/\/+$/, ''),
+    stemsUrl: env.ECHO_STEMS_URL ? env.ECHO_STEMS_URL.replace(/\/+$/, '') : null,
+    stemsLibrary: env.ECHO_STEMS_LIBRARY !== '0',
+    stemsMaxMinutes:
+      Number(env.ECHO_STEMS_MAX_MINUTES) > 0 ? Number(env.ECHO_STEMS_MAX_MINUTES) : 20,
+    motionUrl: env.ECHO_MOTION_URL ? env.ECHO_MOTION_URL.replace(/\/+$/, '') : null,
+    motionCacheMb: Number(env.ECHO_MOTION_CACHE_MB) > 0 ? Number(env.ECHO_MOTION_CACHE_MB) : 2048,
     ytdlp: env.ECHO_YTDLP || '/app/bin/yt-dlp',
   };
 }

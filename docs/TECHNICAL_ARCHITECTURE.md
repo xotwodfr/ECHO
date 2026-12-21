@@ -77,7 +77,7 @@ The deciding constraints are:
 | Edge, Brave | likely (Chromium) | Not tested in CI |
 | Safari | ⚠️ untested | |
 | Android app (`Android/`, 2026-10-29) | ✅ native client of `/api/v1`, device token (`docs/ANDROID_CLIENT.md`) | Kotlin, Compose, Media3; the Stage on OpenGL ES with the web's shaders |
-| Linux app (`Linux/`, 2026-11-04) | ✅ baseline: sign in, albums, an album, playback | Rust, GTK 4, GStreamer, libsecret; built and run against a test server |
+| Linux app (`Linux/`, 2026-11-04; egui rewrite 2026-12-20) | ✅ full Navidrome player: browse/search/playlists/starred, queue sync, synced lyrics, scrobbling, Wanted, MPRIS | Rust, eframe/egui (glow), GStreamer, libsecret; Arch package (`PKGBUILD`); driven against a test server + mock Navidrome under Xvfb (sign in with TOTP, albums with covers, playback, MPRIS) |
 | Windows app (`Windows/`, 2026-11-06) | ✅ baseline: sign in, albums, an album, playback; CI runs it on `windows-latest` | C#, Avalonia 12 on .NET 10 (Fluent, dark), SoundFlow audio, DPAPI for the token (`Windows/README.md`) |
 | macOS and iOS apps (`macOS/`, `iOS/`, 2026-11-04) | ⚠️ baselines, not yet run (need a Mac) | Swift, SwiftUI, AVPlayer, the Keychain; code shared in `Apple/Shared` |
 
@@ -468,7 +468,7 @@ echo/
 ├── scripts/                    ← verify-hardware, e2e-container.sh, mock-subsonic, offsite-backup.sh…
 ├── tests/                      ← e2e/ (Playwright) · unit-setup.ts (Vitest: each run's temp folders)
 ├── Android/                    ← native: Kotlin, Compose, Media3 (the full app)
-├── Linux/                      ← native: Rust, GTK 4, GStreamer, libsecret (baseline)
+├── Linux/                      ← native: Rust, eframe/egui, GStreamer, libsecret (full player; Arch PKGBUILD)
 ├── Windows/                    ← native: C#, Avalonia 12 on .NET 10 (baseline)
 ├── macOS/  iOS/                ← native: Swift, SwiftUI, AVPlayer (baselines; XcodeGen project.yml)
 └── Apple/Shared/               ← the code macOS/ and iOS/ share

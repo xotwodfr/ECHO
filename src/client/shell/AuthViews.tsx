@@ -12,12 +12,16 @@ import {
   setupStart,
   totp,
 } from '../session.ts';
+import { prefsStore } from '../prefs.ts';
+import { serverUrl } from '../prefs.ts';
 import { strings } from '../strings.ts';
 import { Button, Field } from '../ui/controls.tsx';
 import { Sheet } from '../ui/overlays.tsx';
 import { SectionLoading } from '../ui/states.tsx';
 import { YouTubeConnection } from '../youtube/Connection.tsx';
 import { AccountBlocks } from './AccountViews.tsx';
+import { GuestsBlock } from './Guests.tsx';
+import { SignInStage } from './SignIn.tsx';
 
 // Sign-in, first-start setup and the Account section (SETTINGS_AND_SECURITY.md §4, §6.1, §7.3). A
 // successful sign-in or connection reloads the page: the playback provider is chosen at start.
@@ -65,45 +69,46 @@ export function LoginView({ onDone = home }: { onDone?: () => void } = {}) {
   }
 
   return (
-    <form className="auth" onSubmit={submit}>
-      <p className="signin-mark">{strings.app}</p>
-      <h1 tabIndex={-1}>{s.signIn}</h1>
-      {!step ? (
-        <>
+    <SignInStage>
+      <form className="auth auth--signin" onSubmit={submit}>
+        <h1 tabIndex={-1}>{step ? s.verify : s.signIn}</h1>
+        {!step ? (
+          <>
+            <Field
+              label={s.username}
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
+            <Field
+              label={s.password}
+              secret
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              error={error ?? undefined}
+              required
+            />
+          </>
+        ) : (
           <Field
-            label={s.username}
-            autoComplete="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-          />
-          <Field
-            label={s.password}
-            secret
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            label={s.code}
+            hint={s.codeHint}
+            autoComplete="one-time-code"
+            inputMode="text"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
             error={error ?? undefined}
+            autoFocus
             required
           />
-        </>
-      ) : (
-        <Field
-          label={s.code}
-          hint={s.codeHint}
-          autoComplete="one-time-code"
-          inputMode="text"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          error={error ?? undefined}
-          autoFocus
-          required
-        />
-      )}
-      <Button variant="primary" type="submit" disabled={busy}>
-        {step ? s.verify : s.signIn}
-      </Button>
-    </form>
+        )}
+        <Button variant="primary" type="submit" disabled={busy}>
+          {step ? s.verify : s.signIn}
+        </Button>
+      </form>
+    </SignInStage>
   );
 }
 
@@ -227,7 +232,72 @@ interface Connection {
 /** Settings → Account: who is signed in, and the user's own Navidrome (§6.1). */
 export function AccountSection() {
   const session = useStore(sessionStore);
-  if (session.status !== 'signedIn') return <p className="empty">{strings.settings.empty}</p>;
+  // Not signed in yet: the server address is the only thing to set (the ECHO server, not Navidrome).
+  if (session.status !== 'signedIn') {
+    const [url, setUrl] = useState(serverUrl());
+    const [status, setStatus] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+
+    async function testConnection() {
+      setBusy(true);
+      setError(null);
+      setStatus(null);
+      try {
+        await api<{ status: string }>('/health', { method: 'GET' }).catch(() => {
+          throw new Error('no answer');
+        });
+        setStatus('connected');
+      } catch {
+        setError('Could not reach the ECHO server at that address.');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function saveServer() {
+      setBusy(true);
+      setError(null);
+      try {
+        localStorage.setItem('echo.serverUrl', url);
+        prefsStore.setState({ serverUrl: url });
+      } catch {
+        setError("Couldn't save the server address.");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    return (
+      <div className="account-server">
+        <h1 tabIndex={-1}>{strings.auth.signIn}</h1>
+        <p>{strings.account.serverHint}</p>
+        <Field
+          label={strings.account.serverUrl}
+          type="url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value.trim())}
+          placeholder="http://127.0.0.1:8080"
+          required
+          error={error ?? undefined}
+        />
+        <div className="actions">
+          <Button variant="secondary" onClick={testConnection} disabled={busy}>
+            {strings.account.test}
+          </Button>
+          <Button variant="primary" onClick={saveServer} disabled={busy}>
+            {strings.account.saveServer}
+          </Button>
+        </div>
+        {status && <p role="status">{strings.account.serverConnected}</p>}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
   return (
     <>
       <p>{s.signedInAs(session.username, session.role)}</p>
@@ -243,6 +313,7 @@ export function AccountSection() {
         </p>
       )}
       <AccountBlocks />
+      {!session.guest && <GuestsBlock />}
       <NavidromeConnection />
       {session.youtube?.enabled && <YouTubeConnection />}
     </>

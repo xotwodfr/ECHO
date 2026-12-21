@@ -60,7 +60,7 @@ deferred). Since 2026-10-29:
   computer, on that device: smaller animations and a still Listen room, lyrics still moving word by
   word. Measured on a throttled browser: Listen 7 → 60 fps, page changes 40 → 57.
 - **Native apps** (2026-11-04, F14, `ACCEPTANCE_CRITERIA.md` §10e): baselines beside the Android
-  app in `Linux/` (GTK 4, run here), `Windows/` (WPF, builds), `macOS/` and `iOS/` (SwiftUI, need a
+  app in `Linux/` (eframe/egui, Arch package, run here), `Windows/` (WPF, builds), `macOS/` and `iOS/` (SwiftUI, need a
   Mac): sign in, albums, an album, playback.
 
 **Live** at echo.folk3s.com: all of the above, `main` `dce56b4` since 2026-11-04 13:34 UTC (the
