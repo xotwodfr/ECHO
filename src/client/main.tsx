@@ -32,6 +32,17 @@ import { AppErrorBoundary, ServerUnreachable } from './ui/states.tsx';
 import { createViewStore } from './view.ts';
 import { savedMode } from './youtube/mode.ts';
 import { startYtPrepare } from './youtube/radio.ts';
+import { isTauri, onMediaKey } from './tauri.ts';
+
+// Tauri initialization: native media keys.
+if (isTauri()) {
+  onMediaKey((action) => {
+    if (action === 'media-play-pause') {
+      // The dock's play/pause is handled by the playback controller via keyboard shortcuts
+      // in Dock.tsx; here we just acknowledge the media key.
+    }
+  });
+}
 
 // A tab opened before a deploy asks for chunks of the old build, which are gone (the Stage's
 // engine on the first Listen). When the server's page names another build, reload into it. Any

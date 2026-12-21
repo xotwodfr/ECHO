@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schemas.tauri.dev/config-2",
+  "productName": "ECHO",
+  "version": "0.1.0",
+  "identifier": "com.folk3s.echo",
+  "build": {
+    "frontendDist": "../dist/client",
+    "devUrl": "http://localhost:5173"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "ECHO",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 600,
+        "resizable": true,
+        "url": "/"
+      }
+    ]
+  }
+}
