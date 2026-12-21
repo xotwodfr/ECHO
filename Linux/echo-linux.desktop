@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=ECHO
+GenericName=Music Player
+Comment=Immersive self-hosted music player for Navidrome
+Exec=echo-linux %U
+Icon=echo-linux
+Type=Application
+Categories=Audio;AudioVideo;Player;
+MimeType=x-scheme-handler/echo;
+Terminal=false
+StartupNotify=true
+Keywords=music;navidrome;audio;player;

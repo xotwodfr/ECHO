@@ -1,37 +1,36 @@
 # Maintainer: folkes
-# Build in this tree:  makepkg -si     (run in Linux/, the crate's home)
+# Build in this tree:  makepkg -si     (run in Linux/, the app's home)
 # For the AUR, point source at the git remote below and cd into ECHO/Linux in build().
 
-pkgname=echo-egui
-pkgver=0.1.0
+pkgname=echo-linux
+pkgver=0.2.0
 pkgrel=1
-pkgdesc="ECHO for Linux: a native eframe/egui client for an ECHO (Navidrome) server"
+pkgdesc="ECHO for Linux: Tauri webview client for an ECHO (Navidrome) server"
 arch=('x86_64')
 url="https://github.com/xotwodfr/ECHO"
 license=('AGPL-3.0-only')
-depends=('fontconfig' 'gst-libav' 'gst-plugins-bad' 'gst-plugins-base' 'gst-plugins-good'
-         'gstreamer' 'libsecret' 'libxkbcommon' 'mesa' 'wayland')
-makedepends=('cargo')
-source=("echo-egui.desktop" "echo-egui.svg")
-sha256sums=('1802eb848526308d5e3564deb68898da636330679697bceb855a0bca8de8d102'
-            '1b2825b914048db8696ee69e4d50aaaf53f93f44ed99e7d04faf63ce1b1bd950')
+depends=('webkit2gtk-4.1' 'gtk3' 'libnotify' 'libappindicator-gtk3')
+makedepends=('cargo' 'rust' 'npm' 'pnpm' 'nodejs' 'gcc' 'make')
+source=("echo-linux.desktop" "echo-linux.svg")
+sha256sums=('SKIP' 'SKIP')
 
 build() {
-  # Copy the crate out of the tree first: makepkg's $srcdir is $startdir/src, the crate's own
-  # src/ — building in place there would mix the two. Building the copy also keeps any
-  # hand-built artifacts (other flags) out of the package build.
-  mkdir -p "$srcdir/app/src"
-  cp "$startdir/Cargo.toml" "$startdir/Cargo.lock" "$startdir/echo-egui.png" "$srcdir/app/"
-  cp "$startdir"/src/*.rs "$srcdir/app/src/"
-  cd "$srcdir/app"
-  # No CFLAGS/LDFLAGS: makepkg's -flto=auto & co. break ring's pregenerated asm at link time.
+  # The frontend (React/Vite) and the Rust backend live in the same tree.
+  # Build the frontend first, then the Tauri binary.
+  cd "$startdir/../app"
+  export PNPM_HOME="$HOME/.local/share/pnpm"
+  export PATH="$PNPM_HOME:$PATH"
+  corepack enable 2>/dev/null || true
+  pnpm install --frozen-lockfile
+  pnpm build
+  cd "$startdir/../app/src-tauri"
   unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
   cargo build --release --locked
 }
 
 package() {
-  install -Dm755 "$srcdir/app/target/release/echo-egui" "$pkgdir/usr/bin/echo-egui"
-  install -Dm644 "$srcdir/echo-egui.desktop" "$pkgdir/usr/share/applications/echo-egui.desktop"
-  install -Dm644 "$srcdir/echo-egui.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/echo-egui.svg"
+  install -Dm755 "$startdir/../app/src-tauri/target/release/echo" "$pkgdir/usr/bin/echo-linux"
+  install -Dm644 "$startdir/echo-linux.desktop" "$pkgdir/usr/share/applications/echo-linux.desktop"
+  install -Dm644 "$startdir/echo-linux.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/echo-linux.svg"
   install -Dm644 "$startdir/../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
